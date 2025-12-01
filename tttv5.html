@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Крестики-нолики с ботом</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: white;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Снежинки-слова */
+        .snowflake {
+            position: fixed;
+            color: rgba(138, 43, 226, 0.5);
+            font-size: 18px;
+            font-weight: bold;
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            text-shadow: 0 0 8px rgba(138, 43, 226, 0.4);
+            animation: snowfall linear infinite;
+            top: -30px;
+        }
+
+        @keyframes snowfall {
+            0% {
+                transform: translateY(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.6;
+            }
+            90% {
+                opacity: 0.6;
+            }
+            100% {
+                transform: translateY(100vh);
+                opacity: 0;
+            }
+        }
+
+        .container {
+            background-color: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            width: 90%;
+            max-width: 800px;
+            z-index: 2;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin: 20px auto;
+            
+            /* Соотношение 16:9 для компьютеров */
+            aspect-ratio: 16/9;
+            max-height: 90vh;
+        }
+
+        /* Для мобильных устройств убираем соотношение сторон */
+        @media (max-width: 768px) {
+            .container {
+                aspect-ratio: unset;
+                max-height: unset;
+                height: auto;
+                min-height: auto;
+                padding: 25px 20px;
+                margin: 15px auto;
+            }
+            
+            body {
+                padding: 15px 10px;
+                align-items: flex-start;
+                min-height: 100vh;
+            }
+        }
+
+        /* Для очень маленьких экранов */
+        @media (max-width: 480px) {
+            .container {
+                padding: 20px 15px;
+                margin: 10px auto;
+                border-radius: 15px;
+            }
+            
+            body {
+                padding: 10px 5px;
+            }
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(45deg, #8a2be2, #9370db);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .game-info {
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .score {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .score div {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 10px;
+            min-width: 100px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-gap: 12px;
+            margin: 25px auto;
+            max-width: 320px;
+            width: 100%;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .cell:hover {
+            background-color: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+
+        .cell.x {
+            color: #ff4d4d;
+        }
+
+        .cell.o {
+            color: #4dff4d;
+        }
+
+        .controls {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .message {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            min-height: 30px;
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .difficulty {
+            margin: 20px 0;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .difficulty button {
+            padding: 8px 16px;
+            font-size: 0.9rem;
+        }
+
+        .difficulty button.active {
+            background: rgba(255, 255, 255, 0.4);
+            font-weight: bold;
+        }
+
+        /* Адаптивность для мобильных */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+                margin-bottom: 15px;
+            }
+            
+            .game-info {
+                flex-direction: column;
+                gap: 15px;
+                margin-bottom: 15px;
+            }
+            
+            .score {
+                gap: 15px;
+            }
+            
+            .score div {
+                min-width: 80px;
+                padding: 8px 15px;
+            }
+            
+            .game-board {
+                max-width: 280px;
+                grid-gap: 10px;
+                margin: 20px auto;
+            }
+            
+            .cell {
+                font-size: 2.5rem;
+                border-radius: 10px;
+            }
+            
+            .controls {
+                margin-top: 20px;
+                gap: 12px;
+            }
+            
+            button {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+            
+            .message {
+                margin-top: 15px;
+                font-size: 1.1rem;
+                padding: 10px;
+            }
+            
+            .difficulty {
+                margin: 15px 0;
+                gap: 10px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .game-board {
+                max-width: 250px;
+            }
+            
+            .cell {
+                font-size: 2rem;
+            }
+            
+            .score div {
+                min-width: 70px;
+                padding: 6px 12px;
+                font-size: 1rem;
+            }
+        }
+
+        /* Для высоких экранов */
+        @media (min-height: 800px) and (min-width: 769px) {
+            .container {
+                max-height: 700px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Крестики-нолики</h1>
+        
+        <div class="game-info">
+            <div>Игрок: <span id="player-score">0</span></div>
+            <div>Ничьи: <span id="draw-score">0</span></div>
+            <div>Бот: <span id="bot-score">0</span></div>
+        </div>
+        
+        <div class="difficulty">
+            <button id="easy" class="active">Легкий</button>
+            <button id="medium">Средний</button>
+            <button id="hard">Сложный</button>
+        </div>
+        
+        <div class="game-board" id="board">
+            <!-- Ячейки будут созданы через JavaScript -->
+        </div>
+        
+        <div class="message" id="message">Ваш ход! Вы играете за X</div>
+        
+        <div class="controls">
+            <button id="restart">Новая игра</button>
+            <button id="switch">Поменять сторону</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Создание снежинок-слов
+            function createSnowflakes() {
+                const snowflakesCount = 12;
+                
+                for (let i = 0; i < snowflakesCount; i++) {
+                    setTimeout(() => {
+                        createSnowflake();
+                    }, i * 1000);
+                }
+                
+                // Создаем новые снежинки каждые 1.5 секунды
+                setInterval(createSnowflake, 1500);
+            }
+            
+            function createSnowflake() {
+                const snowflake = document.createElement('div');
+                snowflake.classList.add('snowflake');
+                snowflake.textContent = 'YHANM';
+                
+                // Случайная позиция по горизонтали
+                const left = Math.random() * 100;
+                
+                // Случайные параметры анимации
+                const duration = 12 + Math.random() * 10;
+                const fontSize = 14 + Math.random() * 10;
+                const opacity = 0.3 + Math.random() * 0.4;
+                
+                snowflake.style.left = `${left}vw`;
+                snowflake.style.animationDuration = `${duration}s`;
+                snowflake.style.fontSize = `${fontSize}px`;
+                snowflake.style.opacity = opacity;
+                
+                document.body.appendChild(snowflake);
+                
+                // Удаляем снежинку после завершения анимации
+                setTimeout(() => {
+                    if (snowflake.parentNode) {
+                        snowflake.parentNode.removeChild(snowflake);
+                    }
+                }, duration * 1000);
+            }
+            
+            // Элементы DOM
+            const boardElement = document.getElementById('board');
+            const messageElement = document.getElementById('message');
+            const restartButton = document.getElementById('restart');
+            const switchButton = document.getElementById('switch');
+            const playerScoreElement = document.getElementById('player-score');
+            const botScoreElement = document.getElementById('bot-score');
+            const drawScoreElement = document.getElementById('draw-score');
+            const difficultyButtons = document.querySelectorAll('.difficulty button');
+            
+            // Переменные игры
+            let board = ['', '', '', '', '', '', '', '', ''];
+            let currentPlayer = 'X';
+            let gameActive = true;
+            let playerSymbol = 'X';
+            let botSymbol = 'O';
+            let scores = { player: 0, bot: 0, draw: 0 };
+            let difficulty = 'easy';
+            
+            // Создание игрового поля
+            function createBoard() {
+                boardElement.innerHTML = '';
+                for (let i = 0; i < 9; i++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.setAttribute('data-index', i);
+                    cell.addEventListener('click', () => handleCellClick(i));
+                    boardElement.appendChild(cell);
+                }
+            }
+            
+            // Обработка клика по ячейке
+            function handleCellClick(index) {
+                if (!gameActive || board[index] !== '' || currentPlayer !== playerSymbol) {
+                    return;
+                }
+                
+                makeMove(index, playerSymbol);
+                
+                if (checkGameOver()) return;
+                
+                // Ход бота
+                setTimeout(() => {
+                    if (gameActive) {
+                        botMove();
+                        checkGameOver();
+                    }
+                }, 500);
+            }
+            
+            // Сделать ход
+            function makeMove(index, symbol) {
+                board[index] = symbol;
+                const cell = document.querySelector(`.cell[data-index="${index}"]`);
+                cell.textContent = symbol;
+                cell.classList.add(symbol.toLowerCase());
+            }
+            
+            // Ход бота
+            function botMove() {
+                let move;
+                
+                if (difficulty === 'easy') {
+                    move = getRandomMove();
+                } else if (difficulty === 'medium') {
+                    move = Math.random() < 0.5 ? getBestMove() : getRandomMove();
+                } else {
+                    move = getBestMove();
+                }
+                
+                if (move !== -1) {
+                    makeMove(move, botSymbol);
+                    currentPlayer = playerSymbol;
+                }
+            }
+            
+            // Получить случайный ход
+            function getRandomMove() {
+                const availableMoves = board
+                    .map((cell, index) => cell === '' ? index : null)
+                    .filter(cell => cell !== null);
+                
+                if (availableMoves.length === 0) return -1;
+                
+                return availableMoves[Math.floor(Math.random() * availableMoves.length)];
+            }
+            
+            // Получить лучший ход
+            function getBestMove() {
+                // Сначала проверяем, может ли бот выиграть
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === '') {
+                        board[i] = botSymbol;
+                        if (checkWinner(botSymbol)) {
+                            board[i] = '';
+                            return i;
+                        }
+                        board[i] = '';
+                    }
+                }
+                
+                // Затем проверяем, может ли игрок выиграть, и блокируем
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === '') {
+                        board[i] = playerSymbol;
+                        if (checkWinner(playerSymbol)) {
+                            board[i] = '';
+                            return i;
+                        }
+                        board[i] = '';
+                    }
+                }
+                
+                // Пытаемся занять центр
+                if (board[4] === '') return 4;
+                
+                // Пытаемся занять углы
+                const corners = [0, 2, 6, 8];
+                const availableCorners = corners.filter(index => board[index] === '');
+                if (availableCorners.length > 0) {
+                    return availableCorners[Math.floor(Math.random() * availableCorners.length)];
+                }
+                
+                // Занимаем любую доступную клетку
+                return getRandomMove();
+            }
+            
+            // Проверка победы
+            function checkWinner(symbol) {
+                const winPatterns = [
+                    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                    [0, 4, 8], [2, 4, 6]
+                ];
+                
+                return winPatterns.some(pattern => 
+                    pattern.every(index => board[index] === symbol)
+                );
+            }
+            
+            // Проверка ничьи
+            function checkDraw() {
+                return board.every(cell => cell !== '');
+            }
+            
+            // Проверка окончания игры
+            function checkGameOver() {
+                if (checkWinner(playerSymbol)) {
+                    messageElement.textContent = 'Вы выиграли!';
+                    scores.player++;
+                    updateScores();
+                    gameActive = false;
+                    return true;
+                }
+                
+                if (checkWinner(botSymbol)) {
+                    messageElement.textContent = 'Бот выиграл!';
+                    scores.bot++;
+                    updateScores();
+                    gameActive = false;
+                    return true;
+                }
+                
+                if (checkDraw()) {
+                    messageElement.textContent = 'Ничья!';
+                    scores.draw++;
+                    updateScores();
+                    gameActive = false;
+                    return true;
+                }
+                
+                return false;
+            }
+            
+            // Обновление счета
+            function updateScores() {
+                playerScoreElement.textContent = scores.player;
+                botScoreElement.textContent = scores.bot;
+                drawScoreElement.textContent = scores.draw;
+            }
+            
+            // Сброс игры
+            function resetGame() {
+                board = ['', '', '', '', '', '', '', '', ''];
+                currentPlayer = playerSymbol;
+                gameActive = true;
+                messageElement.textContent = `Ваш ход! Вы играете за ${playerSymbol}`;
+                createBoard();
+            }
+            
+            // Смена стороны
+            function switchSide() {
+                [playerSymbol, botSymbol] = [botSymbol, playerSymbol];
+                currentPlayer = playerSymbol;
+                resetGame();
+                
+                if (currentPlayer === botSymbol) {
+                    setTimeout(() => {
+                        if (gameActive) {
+                            botMove();
+                            checkGameOver();
+                        }
+                    }, 500);
+                }
+            }
+            
+            // Установка сложности
+            function setDifficulty(level) {
+                difficulty = level;
+                difficultyButtons.forEach(btn => {
+                    btn.classList.toggle('active', btn.id === level);
+                });
+                resetGame();
+            }
+            
+            // Инициализация игры
+            function initGame() {
+                createSnowflakes();
+                createBoard();
+                
+                restartButton.addEventListener('click', resetGame);
+                switchButton.addEventListener('click', switchSide);
+                
+                difficultyButtons.forEach(btn => {
+                    btn.addEventListener('click', () => setDifficulty(btn.id));
+                });
+            }
+            
+            // Запуск игры
+            initGame();
+        });
+    </script>
+</body>
+</html>
